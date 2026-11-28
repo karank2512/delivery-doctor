@@ -2,8 +2,10 @@
 HTML safety, path handling, and process cleanup. Stdlib only; every server
 here is a local fake on 127.0.0.1, nothing leaves the machine."""
 
+import base64
 import contextlib
 import gzip
+import hashlib
 import http.client
 import io
 import json
@@ -490,16 +492,32 @@ class HtmlSafetyTests(TempCase):
         self.assertEqual(json.loads(data)["run_id"], "<script>alert(1)</script>")
         self.assertIn('class="verdict bad"', page)  # "yes" is not True
 
-    def test_csp_blocks_network_and_pins_the_inline_script(self):
+    # Written out on purpose. html_report computes the hash from JS at import
+    # time, so without this literal an edit to the script or to the policy
+    # would pass unseen. Changing either one means changing this line too.
+    PINNED_CSP = (
+        "default-src 'none'; style-src 'unsafe-inline'; img-src 'none'; "
+        "connect-src 'none'; form-action 'none'; base-uri 'none'; "
+        "script-src 'sha256-Ep7w299BMRX3iiQvi2YyBNLYCDn9y+nd59pAbgng7Ps='"
+    )
+
+    def test_csp_policy_text_and_inline_script_are_pinned(self):
         page = render_html(self.hostile())
-        self.assertIn("Content-Security-Policy", page)
-        self.assertIn("default-src 'none'", CSP)
-        scripts = re.findall(r"<script>(.*?)</script>", page, re.S)
-        self.assertEqual(scripts, [JS])
-        import base64
-        import hashlib
+        head = page.split("<script", 1)[0]  # the policy must precede every script
+        meta = re.search(
+            r'<meta http-equiv="Content-Security-Policy" content="([^"]+)"', head
+        )
+        self.assertIsNotNone(meta, "CSP meta policy must come before any script")
+        self.assertEqual(meta.group(1), self.PINNED_CSP)
+        self.assertEqual(CSP, self.PINNED_CSP)
+        # Every script tag in the page: the JSON data block, then the one handler.
+        self.assertEqual(
+            re.findall(r"<script\b([^>]*)>", page),
+            [' type="application/json" id="report-data"', ""],
+        )
+        self.assertEqual(re.findall(r"<script>(.*?)</script>", page, re.S), [JS])
         digest = base64.b64encode(hashlib.sha256(JS.encode()).digest()).decode()
-        self.assertIn(f"'sha256-{digest}'", CSP)
+        self.assertTrue(self.PINNED_CSP.endswith(f" script-src 'sha256-{digest}'"))
 
     def test_report_from_hostile_file_via_cli(self):
         src = self.tmp / "evil.json"
