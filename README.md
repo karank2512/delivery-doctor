@@ -223,11 +223,11 @@ What has been verified, and how:
 | Read-back transport: timeouts, no redirects, proxy bypass, body caps | Verified locally | fake loopback servers in `ReadBackTransportTests` |
 | SDK crash-safety on malformed responses | Verified locally | `SdkNeverCrashesTests` |
 | Redaction and file permissions | Verified locally | `ArtifactPrivacyTests` |
-| HTML escaping and CSP | Verified locally | `HtmlSafetyTests`; CSP hash enforcement checked once by hand in headless Chrome |
+| HTML escaping and CSP | Verified locally | `HtmlSafetyTests`; the policy text and the inline script's sha256 are pinned as literals, and the page may hold only that script and the JSON data block. Checked as text: the suite does not run a browser; enforcement checked once by hand in headless Chrome |
 | Emitter cleanup on errors and interrupts | Verified locally | `FailureSurfacingTests` |
-| Hostile intake and ledger input gives exit 2 or 3, never a traceback | Verified locally | `ReviewRegressionTests` (from an independent review of this pass) |
+| Hostile intake and ledger input gives exit 2 or 3, never a traceback | Verified locally | `ReviewRegressionTests` (added after an independent review) |
 | Python 3.9, 3.11, 3.13 on macOS | Verified locally | full suite on each interpreter |
-| CI on Linux and macOS | Configured, not yet run | `.github/workflows/ci.yml`; it has not run on GitHub yet |
+| CI on Linux and macOS | Passed on Python 3.9, 3.11, and 3.13 (ubuntu-24.04 and macos-latest) | `.github/workflows/ci.yml`; [run 41596293396](https://github.com/karank2512/delivery-doctor/actions/runs/41596293396) on `main` at `2e44ba4`, 2026-11-03, all 7 jobs passed |
 | Windows | Not tested | |
 | A real SDK or real intake service | Not done | only the mock SDK and mock intake have been exercised |
 | Remote intake (`--allow-remote-intake`) | URL validation only | never run against a real endpoint |
